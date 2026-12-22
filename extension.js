@@ -1,0 +1,52 @@
+const vscode = require('vscode');
+
+const variables = {
+    cnt: 'int cnt = 0;',
+    sum: 'long long sum = 0;',
+    ans: 'int ans = 0;',
+    flag: 'bool flag = false;',
+    key: 'int key = 0;',
+    ptr: 'int* ptr = nullptr;',
+    mn: 'int mn = INT_MAX;',
+    mx: 'int mx = INT_MIN;',
+    inf: 'const int INF = 1000000000;',
+    eps: 'const double EPS = 1e-9;',
+    mod: 'const int MOD = 1000000007;'
+};
+
+function activate(context) {
+    const provider = vscode.languages.registerCompletionItemProvider('cpp', {
+        provideCompletionItems(document, position) {
+            const line = document.lineAt(position.line).text;
+            const before = line.slice(0, position.character);
+            const after = line.slice(position.character);
+
+            if (!/^\s*\w*$/.test(before) || after.trim() !== '') {
+                return [];
+            }
+
+            const prefix = before.trim();
+            const start = position.character - prefix.length;
+            const range = new vscode.Range(position.line, start, position.line, position.character);
+            const items = [];
+
+            for (const [name, declaration] of Object.entries(variables)) {
+                if (!name.startsWith(prefix)) {
+                    continue;
+                }
+
+                const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Snippet);
+                item.insertText = declaration;
+                item.detail = declaration;
+                item.range = range;
+                items.push(item);
+            }
+
+            return items;
+        }
+    });
+
+    context.subscriptions.push(provider);
+}
+
+module.exports = { activate };

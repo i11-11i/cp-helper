@@ -1,0 +1,13 @@
+{
+    "name": "cp-helper",
+    "displayName": "CP Helper",
+    "description": "Quick variable declarations for competitive programming in C++",
+    "version": "0.0.1",
+    "publisher": "i11-11i",
+    "engines": {
+        "vscode": "^1.100.0"
+    },
+    "categories": ["Snippets"],
+    "activationEvents": ["onLanguage:cpp"],
+    "main": "./extension.js"
+}
