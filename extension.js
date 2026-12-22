@@ -1,4 +1,5 @@
 const vscode = require('vscode');
+const { contextVariables } = require('./variables');
 
 const variables = {
     cnt: 'int cnt = 0;',
@@ -30,12 +31,16 @@ function activate(context) {
             const range = new vscode.Range(position.line, start, position.line, position.character);
             const items = [];
 
-            for (const [name, declaration] of Object.entries(variables)) {
+            const text = document.getText(new vscode.Range(0, 0, position.line, 0));
+            const suggestions = Object.entries(variables).concat(contextVariables(text));
+
+            for (const [name, declaration, source] of suggestions) {
                 if (!name.startsWith(prefix)) {
                     continue;
                 }
 
-                const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Snippet);
+                const label = source ? { label: name, description: source } : name;
+                const item = new vscode.CompletionItem(label, vscode.CompletionItemKind.Snippet);
                 item.insertText = declaration;
                 item.detail = declaration;
                 item.range = range;
