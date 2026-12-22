@@ -5,7 +5,20 @@
             "name": "Run Extension",
             "type": "extensionHost",
             "request": "launch",
-            "args": ["--extensionDevelopmentPath=${workspaceFolder}"]
+            "args": [
+                "--extensionDevelopmentPath=${workspaceFolder}",
+                "--goto", "${workspaceFolder}/demo.cpp:13:5"
+            ]
+        },
+        {
+            "name": "Test CP Helper",
+            "type": "extensionHost",
+            "request": "launch",
+            "args": [
+                "--disable-extensions",
+                "--extensionDevelopmentPath=${workspaceFolder}",
+                "--extensionTestsPath=${workspaceFolder}/test.js"
+            ]
         }
     ]
 }

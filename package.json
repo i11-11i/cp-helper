@@ -2,7 +2,7 @@
     "name": "cp-helper",
     "displayName": "CP Helper",
     "description": "Quick variable declarations for competitive programming in C++",
-    "version": "0.0.1",
+    "version": "0.0.3",
     "publisher": "i11-11i",
     "engines": {
         "vscode": "^1.100.0"
@@ -16,6 +16,7 @@
             "properties": {
                 "cpHelper.variables": {
                     "type": "object",
+                    "scope": "resource",
                     "default": {},
                     "additionalProperties": { "type": "string" },
                     "description": "Сокращения и объявления C++. Пустая строка отключает подсказку."

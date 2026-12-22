@@ -1,5 +1,8 @@
 function visibleCode(text) {
-    const code = text.replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ' ');
+    const code = text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ' ');
+    if (code.includes('/*')) {
+        return null;
+    }
     const blocks = [''];
 
     for (const part of code.split(/([{}])/)) {
@@ -20,15 +23,15 @@ function visibleCode(text) {
 
 function arrayVariables(code) {
     const arrays = new Map();
-    const fixed = /\b((?:const\s+)?(?:unsigned int|long long|int|double|float|char|bool))\s+(\w+)\s*\[\s*(\w+)\s*\]\s*(?=;|=)/g;
-    const dynamic = /\b(unsigned int|long long|int|double|float|char|bool)\s*\*\s*(\w+)\s*=\s*new\s+\1\s*\[\s*(\w+)\s*\]/g;
+    const fixed = /\b((?:const\s+)?(?:unsigned\s+int|long\s+long|int|double|float|char|bool))\s+(\w+)\s*\[\s*(\w+)\s*\]\s*(?=;|=)/g;
+    const dynamic = /\b((?:const\s+)?(unsigned\s+int|long\s+long|int|double|float|char|bool))\s*\*\s*(\w+)\s*=\s*new\s+(?:const\s+)?\2\s*\[\s*(\w+)\s*\]\s*(?=;|\(\s*\)\s*;)/g;
 
-    for (const pattern of [fixed, dynamic]) {
-        for (const match of code.matchAll(pattern)) {
-            const [, type, name, size] = match;
-            if (/^([1-9]\d*|[a-zA-Z_]\w*)$/.test(size)) {
-                arrays.set(name, { type, size });
-            }
+    const matches = [...code.matchAll(fixed), ...code.matchAll(dynamic)];
+    for (const match of matches.sort((a, b) => a.index - b.index)) {
+        const type = match[1];
+        const [name, size] = match.slice(-2);
+        if (/^([1-9]\d*|[a-zA-Z_]\w*)$/.test(size)) {
+            arrays.set(name, { type: type.replace(/\s+/g, ' '), size });
         }
     }
 
@@ -50,8 +53,7 @@ function arrayVariables(code) {
     return result;
 }
 
-function contextVariables(text) {
-    const code = visibleCode(text);
+function contextVariables(code) {
     const result = arrayVariables(code);
 
     if (/\bint\s+l\s*=/.test(code) && /\bint\s+r\s*=/.test(code)) {
@@ -70,4 +72,4 @@ function contextVariables(text) {
     return result;
 }
 
-module.exports = { contextVariables };
+module.exports = { visibleCode, contextVariables };

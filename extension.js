@@ -1,5 +1,5 @@
 const vscode = require('vscode');
-const { contextVariables } = require('./variables');
+const { visibleCode, contextVariables } = require('./variables');
 
 const variables = {
     cnt: 'int cnt = 0;',
@@ -16,26 +16,35 @@ const variables = {
 };
 
 function activate(context) {
-    const provider = vscode.languages.registerCompletionItemProvider('cpp', {
+    const selector = { language: 'cpp', scheme: '*' };
+    const provider = vscode.languages.registerCompletionItemProvider(selector, {
         provideCompletionItems(document, position) {
             const line = document.lineAt(position.line).text;
-            const before = line.slice(0, position.character);
-            const after = line.slice(position.character);
-
-            if (!/^\s*\w*$/.test(before) || after.trim() !== '') {
+            const match = /^(\s*)(\w*);?\s*$/.exec(line);
+            if (!match) {
                 return [];
             }
 
-            const prefix = before.trim();
-            const start = position.character - prefix.length;
-            const range = new vscode.Range(position.line, start, position.line, position.character);
+            const prefix = match[2];
+            const start = line.trim() ? match[1].length : position.character;
+            const end = line.trim() ? line.trimEnd().length : position.character;
+            if (position.character < start + prefix.length || position.character > end) {
+                return [];
+            }
+
+            const range = new vscode.Range(position.line, start, position.line, end);
             const items = [];
 
             const text = document.getText(new vscode.Range(0, 0, position.line, 0));
+            const code = visibleCode(text);
+            if (code === null) {
+                return [];
+            }
+
             const config = vscode.workspace.getConfiguration('cpHelper', document.uri);
             const custom = config.get('variables', {});
             const suggestions = Object.entries({ ...variables, ...custom });
-            for (const entry of contextVariables(text)) {
+            for (const entry of contextVariables(code)) {
                 if (!Object.hasOwn(custom, entry[0])) {
                     suggestions.push(entry);
                 }
@@ -49,6 +58,7 @@ function activate(context) {
                 const label = source ? { label: name, description: source } : name;
                 const item = new vscode.CompletionItem(label, vscode.CompletionItemKind.Snippet);
                 item.insertText = declaration;
+                item.filterText = position.character > start + prefix.length ? name + ';' : name;
                 item.detail = declaration;
                 item.range = range;
                 item.sortText = '0' + name;
