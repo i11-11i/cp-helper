@@ -1,75 +1,99 @@
 const vscode = require('vscode');
-const { visibleCode, contextVariables } = require('./variables');
+const { plan, codeLines, scan, context, arrayVariables, simple } = require('./variables');
 
-const variables = {
-    cnt: 'int cnt = 0;',
-    sum: 'long long sum = 0;',
-    ans: 'int ans = 0;',
-    flag: 'bool flag = false;',
-    key: 'int key = 0;',
-    ptr: 'int* ptr = nullptr;',
-    mn: 'int mn = INT_MAX;',
-    mx: 'int mx = INT_MIN;',
-    inf: 'const int INF = 1000000000;',
-    eps: 'const double EPS = 1e-9;',
-    mod: 'const int MOD = 1000000007;'
-};
+function config(doc) {
+    return vscode.workspace.getConfiguration('cpHelper', doc.uri);
+}
+
+function provideCompletionItems(doc, position) {
+    const before = doc.lineAt(position.line).text.slice(0, position.character);
+    const prefix = /[A-Za-z_]\w*$/.exec(before)?.[0];
+    if (!prefix || /(?:\.|->|::)\w*$/.test(before)) return [];
+
+    const lines = codeLines(doc.getText());
+    if (!lines[position.line].slice(0, position.character).endsWith(prefix)) return [];
+    const { main, scopes } = scan(lines);
+    const { arrays, loop, inMain } = context(scopes[position.line], main, position.line);
+    if (!inMain) return [];
+
+    const names = { ...simple };
+    for (const array of arrays.values()) {
+        for (const [kind, code] of Object.entries(arrayVariables(array))) {
+            if (kind !== 'mid' || (loop && array.row < loop.row)) {
+                names[kind + '_' + array.name] = code;
+            }
+        }
+    }
+    const custom = config(doc).get('variables', {});
+    const items = [];
+    for (const [name, code] of Object.entries({ ...names, ...custom })) {
+        if (!name.startsWith(prefix) || typeof code !== 'string' || !code.trim()) continue;
+        const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Snippet);
+        item.detail = 'CP Helper · ' + code;
+        item.insertText = name;
+        item.sortText = '0' + name;
+        items.push(item);
+    }
+    return items;
+}
+
+const editing = new Set();
+
+async function declare(editor, first, last) {
+    const doc = editor.document;
+    if (editing.has(doc) || doc.languageId !== 'cpp') return;
+    const indent = editor.options.insertSpaces ? ' '.repeat(editor.options.tabSize) : '\t';
+    const edits = plan(doc.getText(), first, last, indent, config(doc).get('variables', {}));
+    if (!edits.size) return;
+    editing.add(doc);
+    try {
+        await editor.edit(builder => {
+            for (const [row, declarations] of edits) {
+                const text = [...declarations].join('\n');
+                if (row === -1) builder.insert(new vscode.Position(0, 0), text + '\n');
+                else builder.insert(doc.lineAt(row).range.end, '\n' + text);
+            }
+        });
+    } finally {
+        editing.delete(doc);
+    }
+}
 
 function activate(context) {
     const selector = { language: 'cpp', scheme: '*' };
-    const provider = vscode.languages.registerCompletionItemProvider(selector, {
-        provideCompletionItems(document, position) {
-            const line = document.lineAt(position.line).text;
-            const match = /^(\s*)(\w*);?\s*$/.exec(line);
-            if (!match) {
-                return [];
-            }
-
-            const prefix = match[2];
-            const start = line.trim() ? match[1].length : position.character;
-            const end = line.trim() ? line.trimEnd().length : position.character;
-            if (position.character < start + prefix.length || position.character > end) {
-                return [];
-            }
-
-            const range = new vscode.Range(position.line, start, position.line, end);
-            const items = [];
-
-            const text = document.getText(new vscode.Range(0, 0, position.line, 0));
-            const code = visibleCode(text);
-            if (code === null) {
-                return [];
-            }
-
-            const config = vscode.workspace.getConfiguration('cpHelper', document.uri);
-            const custom = config.get('variables', {});
-            const suggestions = Object.entries({ ...variables, ...custom });
-            for (const entry of contextVariables(code)) {
-                if (!Object.hasOwn(custom, entry[0])) {
-                    suggestions.push(entry);
-                }
-            }
-
-            for (const [name, declaration, source] of suggestions) {
-                if (!name.startsWith(prefix) || typeof declaration !== 'string' || !declaration.trim()) {
-                    continue;
-                }
-
-                const label = source ? { label: name, description: source } : name;
-                const item = new vscode.CompletionItem(label, vscode.CompletionItemKind.Snippet);
-                item.insertText = declaration;
-                item.filterText = position.character > start + prefix.length ? name + ';' : name;
-                item.detail = declaration;
-                item.range = range;
-                item.sortText = '0' + name;
-                items.push(item);
-            }
-
-            return items;
+    const provider = vscode.languages.registerCompletionItemProvider(selector, { provideCompletionItems });
+    let pending;
+    const listener = vscode.workspace.onDidChangeTextDocument(event => {
+        const editor = vscode.window.activeTextEditor;
+        const doc = event.document;
+        if (!editor || editor.document !== doc || doc.languageId !== 'cpp' || editing.has(doc)) return;
+        if (event.reason) {
+            clearTimeout(pending?.timer);
+            pending = undefined;
+            return;
         }
-    });
+        if (event.contentChanges.length !== 1 || !config(doc).get('autoDeclare', true)) return;
 
-    context.subscriptions.push(provider);
+        const change = event.contentChanges[0];
+        if (!/[;{}\n]/.test(change.text)) return;
+        const first = change.range.start.line;
+        const last = first + change.text.split('\n').length - 1;
+        // VS Code может прислать несколько изменений подряд при быстром вводе.
+        clearTimeout(pending?.timer);
+        if (pending?.doc !== doc) pending = { doc, first, last };
+        pending.first = Math.min(pending.first, first);
+        pending.last = Math.max(pending.last, last);
+        pending.timer = setTimeout(() => {
+            const range = pending;
+            pending = undefined;
+            if (vscode.window.activeTextEditor === editor) declare(editor, range.first, range.last);
+        }, 90);
+    });
+    const command = vscode.commands.registerCommand('cpHelper.declare', () => {
+        const editor = vscode.window.activeTextEditor;
+        if (editor) return declare(editor, 0, editor.document.lineCount - 1);
+    });
+    context.subscriptions.push(provider, listener, command, { dispose: () => clearTimeout(pending?.timer) });
 }
 
 module.exports = { activate };

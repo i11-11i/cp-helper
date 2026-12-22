@@ -7,7 +7,7 @@
             "request": "launch",
             "args": [
                 "--extensionDevelopmentPath=${workspaceFolder}",
-                "--goto", "${workspaceFolder}/demo.cpp:13:5"
+                "--goto", "${workspaceFolder}/example.cpp:8:100"
             ]
         },
         {

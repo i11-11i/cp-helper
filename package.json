@@ -2,7 +2,7 @@
     "name": "cp-helper",
     "displayName": "CP Helper",
     "description": "Quick variable declarations for competitive programming in C++",
-    "version": "0.0.3",
+    "version": "0.1.0",
     "publisher": "i11-11i",
     "engines": {
         "vscode": "^1.100.0"
@@ -11,15 +11,28 @@
     "activationEvents": ["onLanguage:cpp"],
     "main": "./extension.js",
     "contributes": {
+        "commands": [
+            {
+                "command": "cpHelper.declare",
+                "title": "CP Helper: Добавить пропущенные объявления",
+                "enablement": "editorLangId == cpp"
+            }
+        ],
         "configuration": {
             "title": "CP Helper",
             "properties": {
+                "cpHelper.autoDeclare": {
+                    "type": "boolean",
+                    "scope": "resource",
+                    "default": true,
+                    "description": "Добавлять объявления при первом использовании переменной внутри main."
+                },
                 "cpHelper.variables": {
                     "type": "object",
                     "scope": "resource",
                     "default": {},
                     "additionalProperties": { "type": "string" },
-                    "description": "Сокращения и объявления C++. Пустая строка отключает подсказку."
+                    "description": "Имена переменных и их объявления в main. Пустая строка отключает имя."
                 }
             }
         }
