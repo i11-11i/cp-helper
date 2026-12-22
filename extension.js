@@ -32,10 +32,17 @@ function activate(context) {
             const items = [];
 
             const text = document.getText(new vscode.Range(0, 0, position.line, 0));
-            const suggestions = Object.entries(variables).concat(contextVariables(text));
+            const config = vscode.workspace.getConfiguration('cpHelper', document.uri);
+            const custom = config.get('variables', {});
+            const suggestions = Object.entries({ ...variables, ...custom });
+            for (const entry of contextVariables(text)) {
+                if (!Object.hasOwn(custom, entry[0])) {
+                    suggestions.push(entry);
+                }
+            }
 
             for (const [name, declaration, source] of suggestions) {
-                if (!name.startsWith(prefix)) {
+                if (!name.startsWith(prefix) || typeof declaration !== 'string' || !declaration.trim()) {
                     continue;
                 }
 
@@ -44,6 +51,7 @@ function activate(context) {
                 item.insertText = declaration;
                 item.detail = declaration;
                 item.range = range;
+                item.sortText = '0' + name;
                 items.push(item);
             }
 

@@ -33,6 +33,9 @@ function arrayVariables(code) {
     }
 
     const result = [];
+    if (arrays.size > 0) {
+        result.push(['l', 'int l = 0;']);
+    }
     for (const [name, { type, size }] of arrays) {
         const numeric = /^\d+$/.test(size);
         const last = numeric ? Number(size) - 1 : size + ' - 1';
@@ -40,7 +43,6 @@ function arrayVariables(code) {
         result.push(
             ['left', type + '* left = ' + name + ';', name],
             ['right', type + '* right = ' + end + ';', name],
-            ['l', 'int l = 0;', name],
             ['r', 'int r = ' + last + ';', name],
             ['size', 'int size = ' + size + ';', name]
         );

@@ -9,5 +9,18 @@
     },
     "categories": ["Snippets"],
     "activationEvents": ["onLanguage:cpp"],
-    "main": "./extension.js"
+    "main": "./extension.js",
+    "contributes": {
+        "configuration": {
+            "title": "CP Helper",
+            "properties": {
+                "cpHelper.variables": {
+                    "type": "object",
+                    "default": {},
+                    "additionalProperties": { "type": "string" },
+                    "description": "Сокращения и объявления C++. Пустая строка отключает подсказку."
+                }
+            }
+        }
+    }
 }
